@@ -29,6 +29,7 @@ struct HeroState {
     float x, y, z;   ///< world units
     float yaw;       ///< degrees, 0 = +X (picture right), 90 = +Y (picture down)
     std::string row; ///< DT_UIMapInfo row the game's map shows, e.g. "D01_3F_01"
+    std::string area{}; ///< and its area, "D01"; "" if it cannot be read
 };
 
 /// The narrow name of FName index i (row, level and class names are plain ASCII, under 64 characters).

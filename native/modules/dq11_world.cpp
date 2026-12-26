@@ -67,7 +67,11 @@ std::optional<HeroState> ReadHero(const MemRead& read, u64 main_base, std::strin
     auto name = NameOf(read, main_base, row[0]);
     if (!name) return fail("map row name unreadable");
     if (row[1]) *name += "_" + std::to_string(row[1] - 1);
-    return HeroState{at[4], at[5], at[6], static_cast<float>(yaw), std::move(*name)};
+    std::uint32_t area[2];
+    std::string there;
+    if (read(mc + 0x1C8, area, sizeof area) && area[0] != 0)
+        if (const auto a = NameOf(read, main_base, area[0])) there = *a + (area[1] ? "_" + std::to_string(area[1] - 1) : "");
+    return HeroState{at[4], at[5], at[6], static_cast<float>(yaw), std::move(*name), std::move(there)};
 }
 
 double HeadingFromYaw(double yaw) {

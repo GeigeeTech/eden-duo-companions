@@ -695,6 +695,62 @@ class Tables:
                "A170_01470": "F18", "B010_00700": "M01", "B020_00600": "C01_01", "B020_00700": "C01_01", "B030_01100": "S17", "B030_01200": "S17", "B030_01300": "S17", "B040_00300": "F13", "B070_00900": None,
                "B070_01000": None, "B080_01900": "M06", "B080_01950": "M06", "B080_02000": "M06", "B100_01400": None, "B150_00600": None, "C020_00900": "S26"}
 
+    #: The game's own exceptions (BP_TextManager, DetermineBoukenGuideIDinBP), in the order it asks: a hint that stands until the
+    #: player has looked at it once, if its own flag is up; or a flag after which none of the rest is asked for ("B150 020": that
+    #: chapter's step).
+    ASKED_FIRST = ["B150 020", "B120_01200", "/CS_B090/B_090_CS_050", "B080_02100", "/CS_B090/B_090_CS_010", "B080_02000", "B070 020", "B040_02000", "B060 030", "B060_00200", "B060 020",
+                   "B100 020", "B040_01800", "B040 020", "B030_02300", "/CS_B040/B_040_CS_020", "B030_02200", "B030 020", "B020_02100", "A180 020", "A170_01700", "A180 030", "A170_01200",
+                   "/CS_A130/A_130_CS_020", "A150_02100", "/CS_A050/A_050_CS_040", "A050_01000"]
+
+    def standing(self, ids: list[str]) -> tuple[dict[str, str], list[str], list[str], list[str]]:
+        """When each hint stands: the end of its line in kGoals; the lines of kGoalSteps, kGoalNeeds and kGoalsFirst."""
+        def key(name: str) -> str:  # (FNV-1a over the characters: the flags' names are Japanese, and stay out of the repository)
+            h = 0x811C9DC5
+            for c in "".join(c.lower() if c.isascii() else c for c in name):
+                h = (h ^ ord(c)) * 0x01000193 & 0xFFFFFFFF
+            return f"0x{h:08x}"
+        flags = {kind: game_files.Table(self.game.package("JackGame/Content/DataTables/Flag/DT_GameFlagData" + n), sized=True) for kind, n in ((3, "GameProgress"), (5, "Scenario"), (7, "CutScene"))}
+        for t in flags.values():
+            if len({key(n) for n in t.rows}) != len(t.rows):
+                raise ValueError("two flags with one key")
+        steps = sorted(((row[-5], struct.unpack("<i", row[-4:])[0], n) for n, row in flags[5].rows.items() if struct.unpack("<i", row[-4:])[0] > 0), key=lambda s: s[:2])
+        place = {n: i for i, (_, _, n) in enumerate(steps)}
+        table = game_files.Table(self.game.package("JackGame/Content/Scenario/DT_BoukenGuide"), sized=True)
+        ends, needs, own, order = {}, [], {}, {}
+        for k in ids:
+            row, name = table.rows[k], lambda at, k=k: table.name(k, at)
+            step, at, lists = name(17), 25, []
+            for width in (1, 8, 8, 1, 8):  # kinds of flags, flags; items; kinds of places, places
+                n, at = struct.unpack_from("<i", row, at)[0], at + 4
+                lists.append([row[at + i] if width == 1 else name(at + 8 * i) for i in range(n)])
+                at += width * n
+            any_of, once = row[at], row[at + 1]
+            if at + 10 != len(row) or len(lists[0]) != len(lists[1]) or len(lists[3]) != len(lists[4]) or bool(lists[4]) != (any_of == 1) or not set(lists[3]) <= {1, 2}:
+                raise ValueError(f"{k}: a condition of a new kind")
+            own[k] = (lists[0][0], lists[1][0]) if lists[1] else (5, step)
+            needs_here = [f"{{{kind}, {key(n)}, nullptr}}" for kind, n in zip(*lists[:2])] + [f'{{9, 0, "{n}"}}' for n in lists[2]] + [f'{{{kind}, 0, "{n}"}}' for kind, n in zip(*lists[3:])]
+            for kind, n in zip(*lists[:2]):
+                flags[kind].rows[n]
+            ends[k] = f"{-1 if once else place[step]}, {0 if once else len(needs)}, {0 if once else len(needs_here)}"
+            if not once:
+                needs += needs_here
+                if order.get(step, 0) >= (number := struct.unpack_from('<i', row, 13)[0]):
+                    raise ValueError(f"{k}: not in the order of its number")
+                order[step] = number
+            elif k not in self.ASKED_FIRST:
+                raise ValueError(f"{k}: an exception that is not in the list")
+        first = []
+        for k in self.ASKED_FIRST:
+            if k in own:
+                kind, n = own[k]
+            elif " " in k:
+                kind, (n,) = 5, [n for n in flags[5].rows if n.startswith(f"/{k[:4]}/\u226a{k[5:]}") and n[10] != "_"]
+            else:
+                kind, n = 7, k
+            flags[kind].rows[n]
+            first.append(f"    {{{ids.index(k) if k in own else -1}, {kind}, {key(n)}}},")
+        return ends, [f"    {{{key(n)}, {chapter}}}," for chapter, _, n in steps], [f"    {n}," for n in needs], [f"inline constexpr u32 kGoalStep = {key(next(iter(flags[3].rows)))}; ///< the flag of kind 3 whose text is the step the story is at", *first]
+
     def goal(self, world: World) -> None:
         hints = {}
         for k, v in self.game.texts("L10N/en/Scenario/DT_TextPackScenario", r".*BoukenGuide\+").items():
@@ -723,10 +779,11 @@ class Tables:
             area = {"S07": "F10"}.get(area, area)  # (the ruins lie in the region)
             return area if area in number else None
         number = {a: i for i, a in enumerate(self.areas)}
-        lines = []
-        for k in sorted((k for k in hints if k[0] in "ASBC"), key=lambda k: ("ASBC".index(k[0]), k[1:])):
+        lines, ids = [], sorted((k for k in hints if k[0] in "ASBC"), key=lambda k: ("ASBC".index(k[0]), k[1:]))
+        ends, steps, needs, (story, *first) = self.standing(ids)
+        for k in ids:
             a = target(k)
-            lines.append(f'    {{"{k}", {hints[k][0]}u, {number[a] if a else -1}, {"true" if "A020_01100" <= k <= "A030_01700" else "false"}}},')
+            lines.append(f'    {{"{k}", {hints[k][0]}u, {number[a] if a else -1}, {"true" if "A020_01100" <= k <= "A030_01700" else "false"}, {ends[k]}}},')
 
         area_in = lambda s: m[1] if (m := re.match(r"([A-Z]\d+(?:_0\d)?)(?=_|$)", s or "")) else None
         ways = []
@@ -747,8 +804,12 @@ class Tables:
                 same[5].update(world.rows[r][0] for r in rows)
             else:
                 ways.append([number[a], number[t], x, y, z, {world.rows[r][0] for r in rows}])
-        self.write("goal", [IDS, "", "/// The story's hints in its order: the save flag, where its text (an FString) starts in the decoded kGuideText, the area it",
-                            "/// sends the hero to (index into kAreas, -1: none named), whether Heliodor's front gate is closed to him then.", "inline constexpr GoalPin kGoals[] = {", *lines, "};", "",
+        self.write("goal", [IDS, "", "/// The story's hints in its order: the id, where its text (an FString) starts in the decoded kGuideText, the area it sends",
+                            "/// the hero to (index into kAreas, -1: none named), whether Heliodor's front gate is closed to him then, the step of the story",
+                            "/// it belongs to (index into kGoalSteps, -1: only in kGoalsFirst), what else it needs (first and count in kGoalNeeds).", "inline constexpr GoalPin kGoals[] = {", *lines, "};", "",
+                            "/// The steps of the story in each chapter's order: the save flag (kind 5; the key of its name, see FlagKey) and the chapter.", "inline constexpr GoalStep kGoalSteps[] = {", *steps, "};", story, "",
+                            "/// What a hint needs besides its step: see GoalNeed.", "inline constexpr GoalNeed kGoalNeeds[] = {", *needs, "};", "",
+                            "/// The exceptions, asked first and in this order: see GoalFirst.", "inline constexpr GoalFirst kGoalsFirst[] = {", *first, "};", "",
                             "/// Ways from one area to another: from and to (indexes into kAreas), x, y, z, the pictures it is on.", "inline constexpr WayPin kWays[] = {",
                             *[f"    {{{f}, {t}, {x}, {y}, {z}, {{{', '.join(map(str, sorted(p) + [-1] * (3 - len(p))))}}}}}," for f, t, x, y, z, p in sorted(ways, key=lambda w: w[:3])],
                             "};", f"inline constexpr int kGate[2] = {{{number['C01']}, {number['F01']}}}; ///< Heliodor and the region outside its front gate", ""])

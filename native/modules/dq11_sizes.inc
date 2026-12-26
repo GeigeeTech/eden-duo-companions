@@ -59,4 +59,23 @@ inline constexpr SizedName kSizedNames[] = {
     {"dq.u#.mp_text", 0x8},
     {"dq.w#.name", 0x60},
 };
+/// The frames for the story's hint: the room for its words (it is 106 wider), their lines, whether it stands beside an open list.
+struct GoalBox {
+    int room, lines;
+    bool beside;
+};
+inline constexpr GoalBox kGoalBoxes[] = {
+    {280, 1, false},
+    {440, 1, false},
+    {600, 1, false},
+    {780, 1, false},
+    {1040, 1, false},
+    {780, 2, false},
+    {1040, 2, false},
+    {430, 1, true},
+    {430, 2, true},
+    {430, 3, true},
+    {430, 4, true},
+    {430, 5, true},
+};
 } // namespace dq11

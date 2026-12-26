@@ -1385,10 +1385,26 @@ void PublishGoal(Companion& c, const EdenDsmodHostApi* h, int area, int picture,
     const std::string text = on && texts && c.goal >= 0 ? (*texts)[static_cast<std::size_t>(c.goal)] : "";
     h->publish_text(h->userdata, "dq.goal", text.c_str());
     const bool hint = !text.empty() && c.card < 0, beside = open || c.maps_open; // (in the room a list leaves)
-    h->publish_i64(h->userdata, "dq.goal_on", hint && !beside);
-    h->publish_i64(h->userdata, "dq.goal_beside", hint && beside);
+    std::shared_ptr<const dq11::FontAtlas> font;
+    {
+        const std::lock_guard lock(c.font_mu);
+        font = c.font;
+    }
+    int box = -1; // the smallest frame the words fit in, else the largest
+    for (int i = 0; hint && i < int(std::size(dq11::kGoalBoxes)); ++i) {
+        const auto& b = dq11::kGoalBoxes[i];
+        if (b.beside != beside) continue;
+        box = i;
+        if (font && dq11::LineCount(*font, text, 4, b.room) <= b.lines) break;
+    }
     const double hero[2]{view ? view->x : 0, view ? view->y : 0};
     const auto spot = on ? dq11::SpotFor(c.goal, area, picture, camera, view && view->marker && c.browse < 0 ? hero : nullptr) : std::nullopt;
+    // to the top where it would lie over the sign (the map is 992 square, from 124 on; the sign 64)
+    const bool top = box >= 0 && !beside && c.browse < 0 && spot && spot->y * 0.992 < 40 + 32 * dq11::kGoalBoxes[box].lines + 40 && 124 + spot->x * 0.992 < 20 + dq11::kGoalBoxes[box].room + 106 + 40;
+    for (int i = 0; i < int(std::size(dq11::kGoalBoxes)); ++i) {
+        h->publish_i64(h->userdata, ("dq.goal_b" + std::to_string(i)).c_str(), i == box && !top);
+        if (!dq11::kGoalBoxes[i].beside) h->publish_i64(h->userdata, ("dq.goal_t" + std::to_string(i)).c_str(), i == box && top);
+    }
     constexpr double None = std::numeric_limits<double>::quiet_NaN();
     h->publish_f64(h->userdata, "dq.goal0.x", spot ? spot->x : None);
     h->publish_f64(h->userdata, "dq.goal0.y", spot ? spot->y : None);
@@ -1396,7 +1412,8 @@ void PublishGoal(Companion& c, const EdenDsmodHostApi* h, int area, int picture,
 }
 
 /// Which pickups the running game has, once a second and at once on a new map.
-void ReadThere(Companion& c, const EdenDsmodHostApi* h, const dq11::MemRead& read, const std::string& row, bool now) {
+void ReadThere(Companion& c, const EdenDsmodHostApi* h, const dq11::MemRead& read, const dq11::HeroState& hero, bool now) {
+    const std::string& row = hero.row;
     const auto ms = NowMs();
     if (!now && c.there_at != 0 && ms - c.there_at < 1000) return;
     c.there_at = ms;
@@ -1408,7 +1425,14 @@ void ReadThere(Companion& c, const EdenDsmodHostApi* h, const dq11::MemRead& rea
     c.marks = dq11::Marks(*live, flagged.value_or(std::vector<bool>{}));
     if (auto quests = dq11::ReadQuests(read, h->main_base, c.names, c.quest_index)) c.quests = std::move(*quests);
     dq11::MarkQuests(c.marks, c.quests);
-    if (const auto goal = dq11::ReadGoal(read, h->main_base, c.names, c.goal_index)) c.goal = *goal;
+    const auto carries = [&](std::string_view id) {
+        if (c.bags)
+            for (const auto& kind : *c.bags)
+                for (const auto& i : kind)
+                    if (i.item >= 0 && i.count > 0 && id == dq11::kItems[i.item].id) return true;
+        return false;
+    };
+    if (const auto goal = dq11::ReadGoal(read, h->main_base, c.goal_index, {hero.area, row}, carries)) c.goal = *goal;
     int per[dq11::kKinds]{};
     for (const auto& i : live->items) per[i.kind] += !i.spot;
     std::string said = live->world + ": " + std::to_string(per[dq11::kChest]) + " chests, " + std::to_string(per[dq11::kSparkle]) + " sparkles, " +
@@ -1485,7 +1509,7 @@ void Sample(void* p, const EdenDsmodHostApi* host) {
             c.why = why;
         }
         if (view) c.row = view->row;
-        if (hero) ReadThere(c, h, read, hero->row, changed);
+        if (hero) ReadThere(c, h, read, *hero, changed);
         PublishMaps(c, h, read);
         PublishBattle(c, h, read); // (before the quests' page, which publishes dq.to_map)
         PublishParty(c, h, read);

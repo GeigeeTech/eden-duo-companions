@@ -25,7 +25,7 @@ Six pages, Map, Party, Items, Recipes, Quests and Bestiary, with their names at 
   grey; the switch under the kinds, Collected items, hides it instead. The list's two buttons, Default and All, set every kind at once; each can still be switched by itself. The list scrolls. A tap beside the list closes it. A tap on an icon
   points it out and opens a card with what is in it, each item with its own picture; a tap on the card, or on the icon
   again, closes it.
-- Story goal: the hint the game's own map screen gives, at the foot of the map, and the game's pink sign on the way out
+- Story goal: the hint the game's own map screen gives, in a small frame at the foot of the map (at its top where it would cover the sign), and the game's pink sign on the way out
   that leads there, area by area, or on the goal's Zoom point on the world map. In the goal's own area, for hints that name no place and where
   no way on foot is known, only the hint shows.
 - Quests: who gives each side quest, once it can be had. The game's purple sign means someone to talk to (a new quest, or one
@@ -114,7 +114,8 @@ All of these need frame generation to be off when the game starts; the page says
   story has its own levels of people, and a place is marked while one of the levels that hold it is loaded, so shops of another part
   stay off the map. Shopkeepers whose mark the game itself keeps switched off are left out.
 - **The story goal** (`dq11_goal.inc`): the 416 hints' ids, where their words are in the player's own file, and the area each names; and
-  137 ways between areas, from the levels' exits. The save flags `A010_00600` ... say which hints have come up; the last one is the present one.
+  137 ways between areas, from the levels' exits. Which hint stands is worked out by the game's own rule (its hint table and the script beside it): the hints of
+  the step the story is at, of these the last one whose cutscenes have been seen, whose items are carried and whose place the hero is at; else the step before.
 - **The quests** (in the same table): the 60 side quests' givers, from the levels. How far each quest is comes from the save flags
   (`/Quest/Progress_Q_010`: 2 open, 3 accepted, 9 achieved, 10 finished; `/Quest/IsValid_Q_010`: whether it can be had), their
   names from the player's own `DT_TextPackUI`.
@@ -227,6 +228,6 @@ The `dq11_*.inc` tables are rebuilt from your own copy of the game, an extracted
 
 `--check` writes nothing and says which tables differ; without it they are written. It needs numpy and a C and C++ compiler. Its own
 header says what each table comes from. Two things are kept from the present files: which picture and camera the first
-version's map rows use, and a few choices made by hand, listed by id in the script (where some of the story's hints lead, and some 2D pictures).
+version's map rows use, and a few choices made by hand, listed by id in the script (where some of the story's hints lead, the order of the exceptions in the game's hint script, and some 2D pictures).
 
 The tests use made-up archives, pictures and game memory; no game files are needed.

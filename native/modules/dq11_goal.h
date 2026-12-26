@@ -1,15 +1,20 @@
 // DRAGON QUEST XI S: where the story sends the hero next, and which way out of an area leads there (dq11_goal.inc: numbers and
 // ids only).
 //
-// The game keeps a list of hints ("Head for ..."), one at a time, and shows the present one on its own map screen. Which one it is
-// comes from the save flags (dq11_live.h, read-only) of kind 14: "A010_00600" is "f" until its hint comes up, then 1 or 2 for good
-// (2, it seems, once he has seen it), so the last one up is the one that stands. The hint's words are read at run time from the player's own game files.
+// The game keeps a list of hints ("Head for ..."), and shows the present one on its own map screen. It works out which one that is
+// each time (GetBoukenGuideText and its script), and ReadGoal does the same from the save flags (dq11_live.h, read-only): the hints
+// of the step the story is at, of these the last one whose cutscenes have been seen, whose items he carries and whose places he is
+// at; if none is left, the step before in the same chapter. The flags of kind 14 only count how often the player has looked at a
+// hint, so they say nothing of the present one. The hint's words are read at run time from the player's own game files.
 #pragma once
 
+#include <array>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "dq11_browse.h"
@@ -21,6 +26,23 @@ struct GoalPin {
     u32 text_at;
     int area;       ///< index into kAreas, -1: the hint names none
     bool gate_shut; ///< Heliodor's front gate (kGate) is no way for him then
+    int step;       ///< index into kGoalSteps, -1: it stands only as one of kGoalsFirst
+    int need, needs;
+};
+struct GoalStep {
+    u32 flag; ///< FlagKey of its name
+    int chapter;
+};
+/// kind 3, 5, 7: that save flag is up. 9: he carries the item. 1, 2: he is in the area, or on the map row (one of a hint's places will do).
+struct GoalNeed {
+    int kind;
+    u32 flag;
+    const char* id;
+};
+/// A hint that stands if its flag is up and the player has not looked at it yet; goal -1: if the flag is up, no more of these.
+struct GoalFirst {
+    int goal, kind;
+    u32 flag;
 };
 struct WayPin {
     int from, to; ///< indexes into kAreas, never another act's copy
@@ -29,14 +51,21 @@ struct WayPin {
 };
 #include "dq11_goal.inc"
 
-/// Where each hint's flag is in the game's list, worked out once.
+/// FNV-1a over a name's characters, plain letters as small ones: many of the flags' names are not ASCII.
+u32 FlagKey(std::u32string_view name);
+u32 FlagKey(std::string_view name);
+
+/// Where the flags of kinds 3, 5, 7 and 14 are in the game's lists, worked out once.
 struct GoalIndex {
-    u64 data = 0;
-    int count = 0;
-    std::vector<int> at; ///< per kGoals, -1: none
+    std::array<std::pair<u64, int>, 4> lists{};
+    std::map<std::pair<int, u32>, int> at; ///< kind and FlagKey
 };
-/// The hint that stands now: the last one up in the story's order; -1: none. Nothing if the flags cannot be read.
-std::optional<int> ReadGoal(const MemRead& read, u64 main_base, std::map<std::uint32_t, std::string>& names, GoalIndex& index);
+/// Where he is, as the game's map has it: "C01", "C01_1F_01".
+struct GoalPlace {
+    std::string_view area, row;
+};
+/// The hint that stands now, index into kGoals; -1: none. Nothing if the flags cannot be read. `carries`: whether he has an item.
+std::optional<int> ReadGoal(const MemRead& read, u64 main_base, GoalIndex& index, GoalPlace place, const std::function<bool(std::string_view)>& carries);
 
 /// Every hint's words, per kGoals, from the decoded kGuideText; "" for one that cannot be read.
 std::vector<std::string> GoalTexts(std::span<const u8> text);

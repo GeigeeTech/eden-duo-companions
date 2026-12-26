@@ -76,7 +76,10 @@ static void reads_hero_through_the_engine_chain() {
     if (!h) { std::printf("  why: %s\n", why.c_str()); return; }
     CHECK(Near(h->x, -1131.94) && Near(h->y, 30258.9) && Near(h->z, 4326.88));
     CHECK(Near(h->yaw, 175));
-    CHECK(h->row == "D01_3F_01");
+    CHECK(h->row == "D01_3F_01" && h->area.empty()); // no area there: the hero all the same
+    FakeMemory with = m;
+    with.q(0x29fba2c800 + 0x1C8, 229012);
+    CHECK(ReadHero(with.reader(), kMain)->area == "D01_3F_01");
 }
 
 static void broken_chain_reads_nothing() {
