@@ -4,11 +4,11 @@
 namespace dq11 {
 namespace {
 // Offsets in the mailbox: the .equ table of dq11_guest_helper.S
-constexpr u32 kMagicAt = 0x000, kNumberAt = 0x008, kOpAt = 0x00C, kRequestEpochAt = 0x010, kFlagAt = 0x018, kItemAt = 0x020, kBagAt = 0x028, kIndexAt = 0x02C,
+constexpr u32 kMagicAt = 0x000, kNumberAt = 0x008, kOpAt = 0x00C, kRequestEpochAt = 0x010, kItemAt = 0x020, kBagAt = 0x028, kIndexAt = 0x02C,
               kCountAt = 0x030, kTargetAt = 0x034, kSlotAt = 0x038, kAnsweredAt = 0x060, kCodeAt = 0x064, kWhyAt = 0x068, kWhoAt = 0x06C, kReachAt = 0x070, kValuesAt = 0x080, kEpochAt = 0xFFC;
-constexpr u32 kCheck = 1, kTravel = 2, kItemCheck = 3, kItemUse = 4; // the helper's ops
+constexpr u32 kItemCheck = 3, kItemUse = 4; // the helper's ops
 constexpr u32 kOk = 0, kRefused = 5;
-constexpr u64 kPatience = 1500, kEvery = 500, kLeavingFor = 15000, kItemEvery = 1000, kSettle = 1200; // ms
+constexpr u64 kPatience = 1500, kItemEvery = 1000, kSettle = 1200; // ms
 
 constexpr u32 Low(u64 v) { return static_cast<u32>(v); }
 constexpr u32 High(u64 v) { return static_cast<u32>(v >> 32); }
@@ -59,61 +59,6 @@ void Helper::Abandon(u32 number) {
     waiting_ = 0;
     u32 epoch = 0;
     if (box_.load(kEpochAt, &epoch)) box_.store(kEpochAt, epoch + 1 ? epoch + 1 : 1);
-}
-
-const char* TravelSays(TravelWhy why) {
-    switch (why) {
-    case TravelWhy::kReady: return "Ready to travel";
-    case TravelWhy::kBattle: return "Not during a battle";
-    case TravelWhy::kMenu: return "Close the game's menu first";
-    case TravelWhy::kForbidden: return "Zoom cannot be used here";
-    case TravelWhy::kNotLearned: return "You have not learned Zoom yet";
-    case TravelWhy::kNotFound: return "You have not been there yet";
-    case TravelWhy::kClosed: return "You cannot go there for now";
-    case TravelWhy::kAsking: return "";
-    case TravelWhy::kLeaving: return "On the way";
-    case TravelWhy::kNoHelper: return "Restart the game with frame generation off";
-    default: return "Not possible right now";
-    }
-}
-
-void FastTravel::Open(u64 flag) {
-    if (open_ && flag == flag_) return;
-    Close();
-    open_ = true, flag_ = flag, at_ = 0;
-    why_ = !helper_.Bound() ? TravelWhy::kNoHelper : flag ? TravelWhy::kAsking : TravelWhy::kNotFound;
-}
-
-void FastTravel::Close() {
-    helper_.Abandon(asked_);
-    asked_ = 0;
-    open_ = go_ = false;
-}
-
-bool FastTravel::Go() {
-    if (!open_ || go_ || why_ != TravelWhy::kReady) return false;
-    return go_ = true;
-}
-
-void FastTravel::Step(u64 now) {
-    if (!helper_.Bound() || !open_ || !flag_) return;
-    if (asked_) {
-        Helper::Answer a;
-        const auto state = helper_.Poll(asked_, now, &a);
-        if (state == Helper::State::kWaiting) return;
-        asked_ = 0;
-        why_ = state == Helper::State::kLost ? TravelWhy::kNoAnswer
-               : a.code == kOk               ? (travel_ ? TravelWhy::kLeaving : TravelWhy::kReady)
-               : a.code == kRefused && a.why > u32(TravelWhy::kReady) && a.why <= u32(TravelWhy::kClosed) ? TravelWhy(a.why)
-                                                                                                           : TravelWhy::kNoAnswer;
-        if (travel_ || why_ != TravelWhy::kReady) go_ = false;
-    }
-    if (why_ == TravelWhy::kLeaving && now - at_ < kLeavingFor) return;
-    if (helper_.Busy() || !(go_ || at_ == 0 || now - at_ >= kEvery)) return;
-    const std::pair<u32, u32> fields[]{{kFlagAt, Low(flag_)}, {kFlagAt + 4, High(flag_)}};
-    at_ = now, travel_ = go_;
-    asked_ = helper_.Ask(go_ ? kTravel : kCheck, fields, now);
-    if (!asked_) why_ = TravelWhy::kNoAnswer, go_ = false;
 }
 
 const char* ItemSays(ItemWhy why) {

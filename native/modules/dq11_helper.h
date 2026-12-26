@@ -1,4 +1,4 @@
-// DRAGON QUEST XI S: what is done by touch (fast travel, items, gear, the skill screen), asked of the helper inside the game (native/helper/dq11_guest_helper.S)
+// DRAGON QUEST XI S: what is done by touch (items, gear, the skill screen), asked of the helper inside the game (native/helper/dq11_guest_helper.S)
 // through its mailbox.
 //
 // The mailbox is there only when the package's load plan matched the game and its helper was installed. A request's fields are
@@ -49,30 +49,6 @@ private:
     bool bound_ = false;
     u32 last_ = 0, waiting_ = 0;
     u64 at_ = 0;
-};
-
-/// Why the hero cannot travel; up to kClosed the helper's own numbers.
-enum class TravelWhy : u32 { kReady, kNotLoaded, kBattle, kMenu, kBusy, kForbidden, kNotLearned, kNotFound, kClosed, kAsking, kLeaving, kNoAnswer, kNoHelper };
-/// The line for the player.
-const char* TravelSays(TravelWhy why);
-
-class FastTravel {
-public:
-    explicit FastTravel(Helper& helper) : helper_(helper) {}
-    /// A place was chosen (the FName of its open flag): it is asked about twice a second until closed.
-    void Open(u64 flag);
-    void Close();
-    /// Travel there; only while the last answer was yes. The game decides once more.
-    bool Go();
-    void Step(u64 now_ms);
-    TravelWhy Why() const { return why_; }
-
-private:
-    Helper& helper_;
-    bool open_ = false, go_ = false, travel_ = false; ///< travel_: the request in flight is the travel itself
-    u32 asked_ = 0;                                   ///< that request's number
-    u64 flag_ = 0, at_ = 0;
-    TravelWhy why_ = TravelWhy::kAsking;
 };
 
 /// Why an item cannot be used; up to kNotHere the helper's own numbers.

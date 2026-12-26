@@ -42,10 +42,6 @@ SYMBOLS = {
     "dq_battle_tick": ("main", 0x7C61E0, 0xD10203FF),         # AJackBattlePlayerController::Tick (compared, not called)
     "dq_hud": ("main", 0xADC430, 0xF81D0FF5),                 # the local player's AJackHUD, or null
     "dq_can_open_menu": ("main", 0x7CE6D0, 0xA9BE4FF4),       # may the main menu be opened now (controller)
-    "dq_zoom_learned": ("main", 0xE27500, 0xF81E0FF3),        # IsAcquiredRura
-    "dq_table": ("main", 0xAC6700, 0xD100C3FF),               # a data table by its number
-    "dq_table_want": ("main", 0x2CA2820, 0xA9BC5FF8),         # reads one row in (table, &name)
-    "dq_travel": ("main", 0xB770E0, 0xF81C0FF7),              # DoRuraAction
     "dq_item_info": ("main", 0xDE55E0, 0xD10703FF),           # what the item menu knows of an item (its accessor, &name)
     "dq_item_fits": ("main", 0xDE9DB0, 0xD10143FF),           # IsExecutableAction (accessor, that, companion, 0)
     "dq_item_use": ("main", 0xA3A9F0, 0xFC180FEA),            # UseItem (item manager, bag, place, companion)
@@ -75,7 +71,7 @@ RELOC_KINDS = {
     "R_AARCH64_ADR_PREL_PG_HI21": "aarch64_adrp",
     "R_AARCH64_ADD_ABS_LO12_NC": "aarch64_add_lo12",
 }
-EXPECTED_RELOCATIONS = 37  # adrp + add of the mailbox, the game instance, the battle tick and the allocator, 27 bl, 2 b
+EXPECTED_RELOCATIONS = 33  # adrp + add of the mailbox, the game instance, the battle tick and the allocator, 23 bl, 2 b
 
 
 def ndk_bin() -> Path:

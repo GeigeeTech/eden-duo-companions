@@ -34,6 +34,8 @@ std::vector<int> ListQuests(const std::vector<int>& states, QuestList list, cons
 std::string QuestText(std::span<const u8> text, u32 at, std::string_view hero);
 /// What the game says about a quest that is as far as `state` (QuestState).
 std::string QuestAbout(std::span<const u8> text, int quest, int state, std::string_view hero);
+/// Whether the game's own journal shows what a quest pays: from when it is accepted.
+bool QuestPaysShown(int state);
 /// "Ready to hand in"
 const char* QuestStateName(int state);
 

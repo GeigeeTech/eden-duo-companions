@@ -1,5 +1,5 @@
 // Numbers read from the player's own game files (build 1719AABF, update v196608): no pictures, no text. See packages/DragonQuestXIS/README.md.
-// 239 pictures, 1604 blocks, 280 cameras, 562 rows.
+// 239 pictures, 1604 blocks, 281 cameras, 562 rows.
 
 inline constexpr u32 kBlocks[] = {
     52547, 52904, 53844, 21484, 52995, 53512, 53880, 21474, 53112, 54180, 53212, 21314,
@@ -658,6 +658,7 @@ inline constexpr CameraPin kCameras[] = {
     {208, -7800.0f, 5500.0f, 16000.0f}, // recovered: S19_B1_02
     {225, -264.0f, -5661.0f, 11520.0f}, // recovered: S22_1F_02
     {208, 0.0f, 0.0f, 20000.0f}, // recovered: S36_1F_01
+    {160, -1500.0f, 1700.0f, 13000.0f}, // recovered: IDO_03_F10
     {9, 0.00048828125f, -36500.0f, 19000.0f}, // recovered: C02_01_2F_01
 };
 inline constexpr RowPin kRows[] = {
@@ -798,10 +799,10 @@ inline constexpr RowPin kRows[] = {
     {"C02_B1_01", 11, 249},
     {"C02_1F_05", 10, 248},
     {"C02_01_1F_01", 8, 83},
-    {"C02_01_2F_01", 9, 279},
+    {"C02_01_2F_01", 9, 280},
     {"C02_01_1F_02", 8, 250},
     {"C02_01_1F_03", 8, 250},
-    {"C02_01_2F_04", 9, 279},
+    {"C02_01_2F_04", 9, 280},
     {"C04_1F_01", 14, 126},
     {"C04_1F_02", 14, 126},
     {"C04_1F_03", 14, 126},
@@ -1222,5 +1223,5 @@ inline constexpr RowPin kRows[] = {
     {"IDO_F15", 162, 133},
     {"IDO_F11", 163, 113},
     {"IDO_02_F18", 159, 232},
-    {"IDO_03_F10", 160, -1},
+    {"IDO_03_F10", 160, 279},
 };

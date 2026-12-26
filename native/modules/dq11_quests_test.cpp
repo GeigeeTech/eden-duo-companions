@@ -46,6 +46,7 @@ int main() {
     assert((ListQuests(states, kAvailable, known) == std::vector<int>{3}));
     assert((ListQuests(states, kFinished, known) == std::vector<int>{1}));
     assert(ListQuests({}, kFinished, known).empty() && ListQuests(states, kAvailable, {}).empty());
+    assert(!QuestPaysShown(kQuestUnknown) && !QuestPaysShown(kQuestOpen) && QuestPaysShown(kQuestAccepted) && QuestPaysShown(5) && QuestPaysShown(kQuestAchieved) && QuestPaysShown(kQuestDone));
     assert(!std::strcmp(QuestStateName(5), "Accepted") && !std::strcmp(QuestStateName(kQuestDone), "Finished") && !*QuestStateName(kQuestUnknown));
 
     // the table: texts inside the file, each quest pays something, and its giver is marked on a map of the area

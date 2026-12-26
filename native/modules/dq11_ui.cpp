@@ -56,10 +56,10 @@ std::optional<Image> DecodeUiTexture(std::span<const u8> uexp, const TexPin& pin
     return img;
 }
 
-Image OnSquare(const Image& picture) {
+Image OnSquare(const Image& picture, u32 rgb) {
     const u32 side = std::max(picture.width, picture.height), left = (side - picture.width) / 2, top = (side - picture.height) / 2;
     Image out{side, side, std::vector<u8>(std::size_t{side} * side * 4, 0)};
-    for (std::size_t i = 3; i < out.rgba.size(); i += 4) out.rgba[i] = 255;
+    for (std::size_t i = 0; i < out.rgba.size(); i += 4) out.rgba[i] = static_cast<u8>(rgb >> 16), out.rgba[i + 1] = static_cast<u8>(rgb >> 8), out.rgba[i + 2] = static_cast<u8>(rgb), out.rgba[i + 3] = 255;
     for (u32 y = 0; y < picture.height; ++y)
         std::copy_n(&picture.rgba[std::size_t{y} * picture.width * 4], std::size_t{picture.width} * 4, &out.rgba[(std::size_t{y + top} * side + left) * 4]);
     return out;

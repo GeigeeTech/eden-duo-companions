@@ -1921,12 +1921,13 @@ Contributed by [mrsnicoleahall](https://github.com/mrsnicoleahall). Code: GPL-3.
 
 The map, your party, items, recipes, quests, bestiary and the battle on the second screen, drawn with the game's own windows, icons and font.
 
-- **Map.** The area you are in on true black, with your arrow. The story goal, quests, shops and camps are marked; Filter adds chests, sparkly spots, gathering spots, pots and bookshelves, off at first. What you already have turns grey, or is hidden.
+- **Map.** The area you are in, on the game's own parchment, with your arrow. The story goal, quests, shops and camps are marked; Filter adds chests, sparkly spots, gathering spots, pots and bookshelves, off at first. What you already have turns grey, or is hidden.
+- **Black background.** A switch in Filter makes every page true black, for OLED screens; off at first.
 - **Places.** The map of any place you have been to, floor by floor, and the world map with your Zoom points.
 - **Party, Items, Recipes.** HP, MP, attributes and gear; the whole bag with the game's descriptions; the recipes you know with the materials you have or miss, and the next mini medal reward.
 - **Quests and Bestiary.** Quests under way, available and finished, each shown on the map with a tap; the monsters you have beaten, with their weak points, drops and where they live.
 - **Battle.** Opens by itself: turn order, monsters, and the party's HP, MP and statuses, then the rewards. Monsters' HP, their details and the pep gauge are options, off at first.
-- **By touch, off at first.** Fast travel, use an item, change gear with the difference shown first, and open the game's skill screen. The game's own code does it, by its own rules. Needs frame generation off when the game starts.
+- **By touch, off at first.** Use an item, change gear with the difference shown first, and open the game's skill screen. The game's own code does it, by its own rules. Needs frame generation off when the game starts.
 - **No spoilers.** Places not visited, recipes not learned, quests not open yet and monsters not beaten stay hidden.
 - **Compatibility.** Game 1.0.3 only (build `1719AABFA5EAE42B`), in English. Tested on an AYN Thor in the first part of act 1; the rest was checked against the game's files on a computer. The 2D mode is not covered.
 

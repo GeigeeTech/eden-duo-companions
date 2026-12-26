@@ -60,6 +60,8 @@ std::string QuestAbout(std::span<const u8> text, int quest, int state, std::stri
     return QuestText(text, kQuestInfo[quest].text_at[stage], hero);
 }
 
+bool QuestPaysShown(int state) { return state >= kQuestAccepted; }
+
 const char* QuestStateName(int state) {
     return state >= kQuestDone ? "Finished" : state >= kQuestAchieved ? "Ready to hand in" : state > kQuestOpen ? "Accepted" : state == kQuestOpen ? "Available" : "";
 }

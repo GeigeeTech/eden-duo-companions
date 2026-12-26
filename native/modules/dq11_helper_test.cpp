@@ -14,11 +14,10 @@ namespace {
 struct Game {
     std::map<u32, u32> words;
     bool broken = false;
-    int checks = 0, travels = 0, item_checks = 0, stale = 0;
+    int item_checks = 0, stale = 0;
     std::vector<u32> uses; ///< whom an item was used on
     std::vector<u32> chores; ///< the ops asked for a Chore
     u32 code = 0, why = 0, who = 0b1001, reach = 1;
-    u64 flag() { return static_cast<u64>(words[0x1C]) << 32 | words[0x18]; }
     Mailbox Box() {
         return {[this](u32 at, u32* v) { *v = words[at]; return !broken; }, [this](u32 at, u32 v) { words[at] = v; return !broken; }};
     }
@@ -33,99 +32,31 @@ struct Game {
             words[0x84] = u32(-3);
             if (words[0xC] >= 5) chores.push_back(words[0xC]);
             else if (words[0xC] == 4) uses.push_back(words[0x34]);
-            else ++(words[0xC] == 2 ? travels : words[0xC] == 3 ? item_checks : checks);
+            else assert(words[0xC] == 3), ++item_checks;
         }
         words[0x60] = words[8];
     }
 };
 
-void Talk() {
-    Game g;
+/// Taking up the mailbox: it goes on from an earlier session's numbers, and there is no helper without one that can be used.
+void Binding() {
     Helper h;
-    FastTravel t{h};
-    t.Open(5), t.Step(1);
-    assert(!h.Bound() && t.Why() == TravelWhy::kNoHelper && !t.Go());
-    t.Close();
-    assert(!Helper{}.Bind({}));
+    assert(!h.Bound() && !h.Bind({}));
+    Game g;
     g.words[0x60] = 41; // answers of an earlier session
     assert(h.Bind(g.Box()) && h.Bound() && g.words[0xFFC] == 1);
-    t.Step(1), g.Tick();
-    assert(g.checks == 0); // nothing chosen: nothing asked
-    t.Open(0x700000005), t.Step(1000);
-    assert(t.Why() == TravelWhy::kAsking && !t.Go() && g.words[8] == 42 && g.flag() == 0x700000005);
-    g.Tick(), t.Step(1010);
-    assert(g.checks == 1 && g.travels == 0 && t.Why() == TravelWhy::kReady);
-    t.Step(1200), g.Tick();
-    assert(g.checks == 1); // twice a second
-    t.Step(1500), g.Tick(), t.Step(1510);
-    assert(g.checks == 2);
-    assert(t.Go() && !t.Go());
-    t.Step(1520), g.Tick(), t.Step(1530);
-    assert(g.travels == 1 && t.Why() == TravelWhy::kLeaving && !t.Go());
-    for (u64 at = 1540; at < 9000; at += 100) t.Step(at), g.Tick();
-    assert(g.travels == 1 && g.checks == 2); // once, and no more questions on the way
-}
-
-void Refusals() {
-    for (u32 why = 1; why <= u32(TravelWhy::kClosed); ++why) {
-        Game g;
-        Helper h;
-        FastTravel t{h};
-        assert(h.Bind(g.Box()));
-        t.Open(5), t.Step(1000), g.Tick(), t.Step(1010);
-        assert(t.Go()); // yes when asked, no by the time of the tap
-        g.code = 5, g.why = why;
-        t.Step(1020), g.Tick(), t.Step(1030);
-        assert(t.Why() == TravelWhy(why) && !t.Go() && std::strlen(TravelSays(t.Why())) > 0);
-        g.code = g.why = 0;
-        for (u64 at = 1040; at < 3000; at += 50) t.Step(at), g.Tick();
-        assert(t.Why() == TravelWhy::kReady && g.travels == 1); // (the refused one: a tap counts once)
-    }
-    Game g;
-    Helper h;
-    FastTravel t{h};
-    assert(h.Bind(g.Box()));
-    g.code = 5, g.why = 77;
-    t.Open(5), t.Step(1000), g.Tick(), t.Step(1010);
-    assert(t.Why() == TravelWhy::kNoAnswer);
-}
-
-void Silence() {
-    Game g;
-    Helper talk;
-    FastTravel t{talk};
-    assert(talk.Bind(g.Box()));
-    t.Open(5), t.Step(1000), g.Tick(), t.Step(1010);
-    assert(t.Go());
-    for (u64 at = 1020; at < 2700; at += 20) t.Step(at); // the game is paused
-    assert(t.Why() == TravelWhy::kNoAnswer && !t.Go());
-    g.Tick();
-    assert(g.travels == 0); // it goes on much later: the old tap does nothing
-    // a place closed or changed while its travel is in flight
-    for (const bool other : {false, true}) {
-        Game h;
-        Helper other_talk;
-        FastTravel s{other_talk};
-        assert(other_talk.Bind(h.Box()));
-        s.Open(5), s.Step(1000), h.Tick(), s.Step(1010);
-        assert(s.Go());
-        s.Step(1020);
-        other ? s.Open(6) : s.Close();
-        h.Tick();
-        assert(h.travels == 0 && h.stale == 1);
-        s.Step(1030), h.Tick(), s.Step(1040);
-        assert(h.checks == (other ? 2 : 1) && s.Why() == TravelWhy::kReady);
-    }
-    g.broken = true;
-    t.Step(9000);
-    assert(t.Why() == TravelWhy::kNoAnswer && !t.Go());
+    assert(h.Ask(3, {}, 0) == 42 && g.words[8] == 42 && h.Busy());
     Game none;
     none.broken = true;
-    assert(!talk.Bind(none.Box()) && !talk.Bound());
-    Game fresh;
-    assert(talk.Bind(fresh.Box()));
-    t.Open(0), t.Step(1000), fresh.Tick();
-    assert(t.Why() == TravelWhy::kNotFound && fresh.checks == 0);
+    assert(!h.Bind(none.Box()) && !h.Bound());
+    // the mailbox is lost while a request waits
+    Game gone;
+    ItemUse u{h};
+    assert(h.Bind(gone.Box()));
+    u.Open({5, 8, 0, 1}), u.Step(1000);
+    gone.broken = true;
+    u.Step(9000);
+    assert(u.Why() == ItemWhy::kNoAnswer && !u.Use(0));
 }
 
 constexpr ItemPlace Herbs{0x300000007, 8, 2, 33};
@@ -260,18 +191,18 @@ void Chores() {
 void Together() {
     Game g;
     Helper h;
-    FastTravel t{h};
+    Chore c{h, kSkillsCheck};
     ItemUse u{h};
     assert(h.Bind(g.Box()));
     g.reach = 0;
-    t.Open(5), u.Open(Herbs);
-    t.Step(1000), u.Step(1000);
+    c.Open({}, kSkillsOpen), u.Open(Herbs);
+    c.Step(1000), u.Step(1000);
     assert(u.Why() == ItemWhy::kAsking);
     u.Close(); // not its request
-    g.Tick(), t.Step(1010);
-    assert(t.Why() == TravelWhy::kReady && g.stale == 0);
-    u.Open(Herbs), u.Step(1010), g.Tick(), t.Step(1015), u.Step(1020);
-    assert(u.Why() == ItemWhy::kReady && u.Everyone() && g.checks == 1 && g.item_checks == 1);
+    g.Tick(), c.Step(1010);
+    assert(c.Why() == ChoreWhy::kReady && g.stale == 0);
+    u.Open(Herbs), u.Step(1010), g.Tick(), c.Step(1015), u.Step(1020);
+    assert(u.Why() == ItemWhy::kReady && u.Everyone() && g.chores.size() == 1 && g.item_checks == 1);
     // bound anew with a request in flight: it is lost, and the old mailbox is left alone
     u.Step(2100);
     Game later;
@@ -288,8 +219,6 @@ int main() {
     Items();
     Chores();
     Together();
-    Talk();
-    Refusals();
-    Silence();
+    Binding();
     std::puts("ok");
 }
